@@ -5,17 +5,24 @@ It runs Q20 read filtering and merging with `fastp`, assigns reads to marker ref
 
 ## Install
 
-Clone the repository:
+Install directly with pip from GitHub:
+
+```bash
+python3 -m pip install git+https://github.com/ypchan/phylo_marker_asm.git
+```
+
+Or clone the repository and install locally:
 
 ```bash
 git clone https://github.com/ypchan/phylo_marker_asm.git
 cd phylo_marker_asm
+python3 -m pip install .
 ```
 
-Install Python dependencies:
+For development, use editable mode:
 
 ```bash
-python3 -m pip install rich rich-argparse
+python3 -m pip install -e .
 ```
 
 Install external bioinformatics tools. With conda or mamba:
@@ -27,22 +34,22 @@ mamba install -c conda-forge -c bioconda fastp minimap2 miniasm
 The script requires:
 
 - Python >= 3.10
-- `rich`
-- `rich-argparse`
+- `rich` and `rich-argparse`, installed automatically by pip
 - `fastp`
 - `minimap2` or compatible `minimap`
 - `miniasm`
 
-Make the script executable if needed:
+After pip installation, the command-line entry points are:
 
 ```bash
-chmod +x phylo_marker_asm.py
+phylo-marker-asm --help
+phylo_marker_asm --help
 ```
 
 ## Usage
 
 ```bash
-./phylo_marker_asm.py \
+phylo-marker-asm \
   -1 sample_R1.fq.gz \
   -2 sample_R2.fq.gz \
   -r markers.fa \
@@ -54,19 +61,19 @@ chmod +x phylo_marker_asm.py
 Input details:
 
 ```bash
-./phylo_marker_asm.py --help_input
+phylo-marker-asm --help_input
 ```
 
 Default parameter details:
 
 ```bash
-./phylo_marker_asm.py --help_default
+phylo-marker-asm --help_default
 ```
 
 Full command-line help:
 
 ```bash
-./phylo_marker_asm.py --help
+phylo-marker-asm --help
 ```
 
 ## Main Outputs
@@ -89,7 +96,7 @@ By default, completed steps are skipped when output files, `_work/*.ok`, and the
 Use `--force` to rerun all steps:
 
 ```bash
-./phylo_marker_asm.py -1 sample_R1.fq.gz -2 sample_R2.fq.gz -r markers.fa -o asm_out -p sample --force
+phylo-marker-asm -1 sample_R1.fq.gz -2 sample_R2.fq.gz -r markers.fa -o asm_out -p sample --force
 ```
 
 ## Overlap Filtering

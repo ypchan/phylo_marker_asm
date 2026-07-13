@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phylo-marker-asm"
+version = "0.1.0"
+description = "A compact phylomarker assembly pipeline using fastp, minimap2, and miniasm."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [
+  { name = "ypchan" }
+]
+dependencies = [
+  "rich>=13",
+  "rich-argparse>=1.4"
+]
+classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Bio-Informatics"
+]
+
+[project.urls]
+Homepage = "https://github.com/ypchan/phylo_marker_asm"
+Repository = "https://github.com/ypchan/phylo_marker_asm"
+
+[project.scripts]
+phylo-marker-asm = "phylo_marker_asm:main"
+phylo_marker_asm = "phylo_marker_asm:main"
+
+[tool.setuptools]
+py-modules = ["phylo_marker_asm"]

@@ -35,72 +35,72 @@ from rich_argparse import RawDescriptionRichHelpFormatter
 VERSION = "0.1.0"
 
 INPUT_HELP = """
-[bold cyan]输入文件格式要求[/bold cyan]
+[bold cyan]Input file requirements[/bold cyan]
 
-1. 双端 reads
-   - 使用 -1/--read1 提供 R1 FASTQ，-2/--read2 提供 R2 FASTQ。
-   - 支持 .fastq/.fq 以及 .gz 压缩文件。
-   - FASTQ 记录必须为标准 4 行格式；read 名称使用首个空白前字段。
-   - R1/R2 最好使用相同 read id；脚本会自动把末尾 /1 和 /2 归一化。
+1. Paired-end reads
+   - Use -1/--read1 for R1 FASTQ and -2/--read2 for R2 FASTQ.
+   - .fastq/.fq and gzip-compressed .gz files are supported.
+   - FASTQ records must use the standard 4-line format. The first whitespace-delimited field is used as the read name.
+   - R1 and R2 should use matching read ids. Trailing /1 and /2 are normalized automatically.
 
 2. phylomarker reference
-   - 使用 -r/--markers 提供 marker FASTA。
-   - 每条序列的 FASTA header 首个空白前字段作为 marker id。
-   - marker id 必须唯一；重复 id 会导致 read 分配和图输出歧义。
-   - marker id 可包含特殊字符；输出文件名会自动安全化，但 summary 保留原始 id。
+   - Use -r/--markers to provide the marker FASTA file.
+   - The first whitespace-delimited field in each FASTA header is used as the marker id.
+   - Marker ids must be unique. Duplicate ids make read assignment and graph output ambiguous.
+   - Marker ids may contain special characters. File names are sanitized, while the summary keeps the original ids.
 
-3. 依赖程序
-   - fastp: q20 过滤、保留配对 reads，并输出 merged reads。
-   - minimap2/minimap: 先将 reads 比对到 marker，再对每个 marker 的 reads 做 all-vs-all overlap。
-   - miniasm: 使用过滤后的 overlap PAF 组装。
+3. External tools
+   - fastp: Q20 filtering, paired-read retention, and merged-read output.
+   - minimap2/minimap: read-to-marker mapping and per-marker all-vs-all overlap detection.
+   - miniasm: assembly from the filtered overlap PAF.
 
-4. 结果解释
-   - <prefix>.contigs.fasta: 所有 marker 的 contig 序列。
-   - <prefix>.summary.tsv: 每个 marker 的 reads、overlap、contig 和图结构摘要。
-   - <prefix>.multipath.graphs.gfa/.dot: 仅当某些 marker 存在多路径/分叉/多 contig 图时输出。
-   - <prefix>.log 和 <prefix>.state.jsonl: 日志、耗时、命令和断点续传状态。
+4. Output interpretation
+   - <prefix>.contigs.fasta: contig sequences from all markers.
+   - <prefix>.summary.tsv: per-marker read, overlap, contig, and graph summary.
+   - <prefix>.multipath.graphs.gfa/.dot: written only when one or more markers have multipath, branching, or multi-contig graphs.
+   - <prefix>.log and <prefix>.state.jsonl: logs, elapsed time, commands, and resume state.
 """
 
 DEFAULT_HELP = """
-[bold cyan]默认参数说明[/bold cyan]
+[bold cyan]Default parameter details[/bold cyan]
 
-质量控制 fastp
+fastp quality control
   --qphred 20
-      Q20 作为合格碱基阈值，传给 fastp --qualified_quality_phred。
+      Q20 is the qualified-base threshold passed to fastp --qualified_quality_phred.
   --max-lowq-percent 40
-      每条 read 允许低于 Q20 的碱基百分比，传给 fastp --unqualified_percent_limit。
+      Maximum percentage of bases below Q20 allowed per read, passed to fastp --unqualified_percent_limit.
   --min-read-length 50
-      fastp 过滤后的最短 read 长度。
+      Minimum read length retained after fastp filtering.
   --fastp-compression 6
-      fastp 输出 gzip 压缩级别。
+      gzip compression level for fastp outputs.
 
-marker 比对
+marker mapping
   --marker-map-preset sr
-      minimap2 将 clean paired reads 和 merged reads 比对到 marker FASTA 的 preset。
+      minimap2 preset for mapping clean paired reads and merged reads to the marker FASTA.
   --min-marker-aln 50
-      read 分配到 marker 时要求的最短比对块长度。
+      Minimum PAF block length required for assigning a read to a marker.
   --min-marker-identity 0.80
-      read 分配到 marker 时要求的最低 PAF identity = matches / block_length。
+      Minimum PAF identity required for marker assignment: matches / block_length.
   --min-marker-mapq 0
-      marker 比对的最低 MAPQ。
+      Minimum MAPQ for marker mapping.
 
-overlap 和组装
+overlap and assembly
   --ava-preset ava-pb
-      minimap2 对同一 marker reads 做 all-vs-all overlap 的 preset。
+      minimap2 preset for all-vs-all overlap detection within each marker read bin.
   --overlap-identity 1.0
-      overlap PAF 过滤阈值；1.0 表示 matches 必须等于 block_length，即 100% identity。
+      Overlap PAF identity filter. 1.0 means matches must equal block_length, i.e. 100% identity.
   --overlap-length 200
-      overlap PAF 过滤阈值；block_length 必须 >= 200 bp。
+      Overlap PAF length filter. block_length must be >= 200 bp.
   --miniasm-min-coverage 1
-      miniasm -c 参数，marker reads 常较稀疏，默认降低到 1。
+      miniasm -c. Marker read bins are often sparse, so the default is lowered to 1.
   --min-reads-per-marker 2
-      少于 2 条 reads 的 marker 不运行 all-vs-all/miniasm。
+      Markers with fewer than 2 binned read records skip all-vs-all overlap and miniasm.
 
-性能和断点
-  --threads 默认使用全部可用 CPU。
+performance and resume behavior
+  --threads defaults to all available CPU cores.
   --max-open-files 64
-      binning reads 时最多同时打开的 marker FASTA 文件句柄数。
-  未使用 --force 时，脚本会读取 .state.jsonl 和 _work/*.ok，并校验参数 hash 与输出文件后跳过已完成步骤。
+      Maximum number of marker FASTA handles kept open during read binning.
+  Without --force, the pipeline reads .state.jsonl and _work/*.ok, checks the parameter hash and output files, then skips completed steps.
 """
 
 
@@ -287,14 +287,14 @@ class Checkpoints:
             return False
         if data.get("params_hash") != self.params_hash:
             self.logger.warn(
-                f"[yellow]{step}[/] checkpoint 参数 hash 不匹配，将重新运行",
+                f"[yellow]{step}[/] checkpoint parameter hash mismatch; rerunning",
                 f"{step} checkpoint hash mismatch; rerun",
             )
             return False
         missing = [path for path in outputs if not path.exists()]
         if missing:
             self.logger.warn(
-                f"[yellow]{step}[/] checkpoint 存在但输出缺失，将重新运行: {', '.join(str(p) for p in missing)}",
+                f"[yellow]{step}[/] checkpoint exists but outputs are missing; rerunning: {', '.join(str(p) for p in missing)}",
                 f"{step} checkpoint exists but outputs are missing",
             )
             return False
@@ -374,65 +374,65 @@ class FastaWriterCache:
 def build_parser() -> argparse.ArgumentParser:
     default_threads = max(1, os.cpu_count() or 1)
     parser = argparse.ArgumentParser(
-        prog="phylo_marker_asm.py",
+        prog="phylo-marker-asm",
         formatter_class=RawDescriptionRichHelpFormatter,
         description="""
-组装 phylomarker 的轻量 pipeline：
+Compact phylomarker assembly pipeline:
   fastp Q20 paired-read filtering + merging
   minimap2 marker mapping + per-marker all-vs-all overlap
   miniasm assembly with exact-overlap PAF filtering
 """,
         epilog="""
-示例:
-  phylo_marker_asm.py -1 sample_R1.fq.gz -2 sample_R2.fq.gz -r markers.fa -o asm_out -p sample -t 32
+Examples:
+  phylo-marker-asm -1 sample_R1.fq.gz -2 sample_R2.fq.gz -r markers.fa -o asm_out -p sample -t 32
 
-更多说明:
-  phylo_marker_asm.py --help_input
-  phylo_marker_asm.py --help_default
+More help:
+  phylo-marker-asm --help_input
+  phylo-marker-asm --help_default
 """,
     )
 
-    required = parser.add_argument_group("required")
+    required = parser.add_argument_group("required arguments")
     required.add_argument("-1", "--read1", required=True, type=Path, help="R1 FASTQ(.gz)")
     required.add_argument("-2", "--read2", required=True, type=Path, help="R2 FASTQ(.gz)")
     required.add_argument("-r", "--markers", required=True, type=Path, help="phylomarker FASTA")
-    required.add_argument("-o", "--outdir", required=True, type=Path, help="输出目录")
+    required.add_argument("-o", "--outdir", required=True, type=Path, help="Output directory")
 
-    optional = parser.add_argument_group("optional")
-    optional.add_argument("-p", "--prefix", default=None, help="输出前缀；默认从 R1 文件名推断")
-    optional.add_argument("-t", "--threads", type=positive_int, default=default_threads, help=f"CPU 线程数；默认: {default_threads}")
-    optional.add_argument("--fastp", default="fastp", help="fastp 程序路径；默认: fastp")
-    optional.add_argument("--minimap", default="minimap2", help="minimap/minimap2 程序路径；默认: minimap2")
-    optional.add_argument("--miniasm", default="miniasm", help="miniasm 程序路径；默认: miniasm")
-    optional.add_argument("--qphred", type=positive_int, default=20, help="fastp 合格碱基 Q 值阈值；默认: 20")
+    optional = parser.add_argument_group("optional arguments")
+    optional.add_argument("-p", "--prefix", default=None, help="Output prefix; default: inferred from R1 file name")
+    optional.add_argument("-t", "--threads", type=positive_int, default=default_threads, help=f"CPU threads; default: {default_threads}")
+    optional.add_argument("--fastp", default="fastp", help="fastp executable path; default: fastp")
+    optional.add_argument("--minimap", default="minimap2", help="minimap/minimap2 executable path; default: minimap2")
+    optional.add_argument("--miniasm", default="miniasm", help="miniasm executable path; default: miniasm")
+    optional.add_argument("--qphred", type=positive_int, default=20, help="fastp qualified-base Q threshold; default: 20")
     optional.add_argument(
         "--max-lowq-percent",
         type=nonnegative_int,
         default=40,
-        help="每条 read 允许低于 --qphred 的碱基百分比；默认: 40",
+        help="Maximum percentage of bases below --qphred allowed per read; default: 40",
     )
-    optional.add_argument("--min-read-length", type=positive_int, default=50, help="fastp 过滤后最短 read；默认: 50")
-    optional.add_argument("--fastp-compression", type=positive_int, default=6, help="fastp gzip 压缩级别；默认: 6")
-    optional.add_argument("--marker-map-preset", default="sr", help="reads-to-marker minimap preset；默认: sr")
-    optional.add_argument("--min-marker-aln", type=positive_int, default=50, help="marker PAF 最短 block length；默认: 50")
-    optional.add_argument("--min-marker-identity", type=fraction, default=0.80, help="marker PAF 最低 identity；默认: 0.80")
-    optional.add_argument("--min-marker-mapq", type=nonnegative_int, default=0, help="marker PAF 最低 MAPQ；默认: 0")
-    optional.add_argument("--ava-preset", default="ava-pb", help="per-marker all-vs-all minimap preset；默认: ava-pb")
-    optional.add_argument("--overlap-identity", type=fraction, default=1.0, help="overlap PAF 最低 identity；默认: 1.0")
-    optional.add_argument("--overlap-length", type=positive_int, default=200, help="overlap PAF 最短 block length；默认: 200")
-    optional.add_argument("--miniasm-min-coverage", type=positive_int, default=1, help="miniasm -c；默认: 1")
-    optional.add_argument("--min-reads-per-marker", type=positive_int, default=2, help="运行组装所需 marker reads 数；默认: 2")
-    optional.add_argument("--max-open-files", type=positive_int, default=64, help="binning 时最多同时打开文件数；默认: 64")
-    optional.add_argument("--write-read-map", action="store_true", help="输出 read 到 marker 的明细表；默认: 不输出")
-    optional.add_argument("--force", action="store_true", help="忽略 checkpoint，重新运行全部步骤；默认: false")
-    optional.add_argument("--quiet", action="store_true", help="减少终端输出，仍写入日志；默认: false")
-    optional.add_argument("--help_input", action=ShowRichText, text=INPUT_HELP, help="详细说明输入文件格式要求")
+    optional.add_argument("--min-read-length", type=positive_int, default=50, help="Minimum read length retained by fastp; default: 50")
+    optional.add_argument("--fastp-compression", type=positive_int, default=6, help="fastp gzip compression level; default: 6")
+    optional.add_argument("--marker-map-preset", default="sr", help="reads-to-marker minimap preset; default: sr")
+    optional.add_argument("--min-marker-aln", type=positive_int, default=50, help="Minimum marker PAF block length; default: 50")
+    optional.add_argument("--min-marker-identity", type=fraction, default=0.80, help="Minimum marker PAF identity; default: 0.80")
+    optional.add_argument("--min-marker-mapq", type=nonnegative_int, default=0, help="Minimum marker PAF MAPQ; default: 0")
+    optional.add_argument("--ava-preset", default="ava-pb", help="Per-marker all-vs-all minimap preset; default: ava-pb")
+    optional.add_argument("--overlap-identity", type=fraction, default=1.0, help="Minimum overlap PAF identity; default: 1.0")
+    optional.add_argument("--overlap-length", type=positive_int, default=200, help="Minimum overlap PAF block length; default: 200")
+    optional.add_argument("--miniasm-min-coverage", type=positive_int, default=1, help="miniasm -c; default: 1")
+    optional.add_argument("--min-reads-per-marker", type=positive_int, default=2, help="Minimum binned read records required to assemble a marker; default: 2")
+    optional.add_argument("--max-open-files", type=positive_int, default=64, help="Maximum simultaneously open marker FASTA files during binning; default: 64")
+    optional.add_argument("--write-read-map", action="store_true", help="Write per-read marker assignment table; default: false")
+    optional.add_argument("--force", action="store_true", help="Ignore checkpoints and rerun all steps; default: false")
+    optional.add_argument("--quiet", action="store_true", help="Reduce terminal output while still writing logs; default: false")
+    optional.add_argument("--help_input", action=ShowRichText, text=INPUT_HELP, help="Show detailed input file requirements")
     optional.add_argument(
         "--help_default",
         "--help-default",
         action=ShowRichText,
         text=DEFAULT_HELP,
-        help="详细说明默认参数",
+        help="Show detailed default parameter explanations",
     )
     optional.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
     return parser
@@ -493,7 +493,7 @@ def ensure_tools(args: argparse.Namespace, logger: RichRunLogger):
         if shutil.which(tool) is None:
             missing.append(f"{label}={tool}")
     if missing:
-        logger.error(f"缺少依赖程序: [bold red]{', '.join(missing)}[/]")
+        logger.error(f"Missing required external tools: [bold red]{', '.join(missing)}[/]")
         raise SystemExit("Missing required external tools: " + ", ".join(missing))
 
 
@@ -610,18 +610,18 @@ def run_command(cmd: list[str], stdout_path: Path | None, stderr_path: Path, log
     elapsed = time.perf_counter() - start
     if completed.returncode != 0:
         logger.error(
-            f"命令失败，退出码 [bold red]{completed.returncode}[/]；详见 {stderr_path}",
+            f"Command failed with exit code [bold red]{completed.returncode}[/]; see {stderr_path}",
             f"command failed with exit code {completed.returncode}; see {stderr_path}",
         )
         raise SystemExit(completed.returncode)
-    logger.success(f"命令完成，用时 [green]{format_seconds(elapsed)}[/]")
+    logger.success(f"Command completed in [green]{format_seconds(elapsed)}[/]")
     return elapsed
 
 
 def run_fastp(args: argparse.Namespace, paths: PipelinePaths, checkpoints: Checkpoints, logger: RichRunLogger) -> float:
     outputs = [paths.clean_r1, paths.clean_r2, paths.merged, paths.fastp_json, paths.fastp_html]
     if checkpoints.done("fastp", outputs):
-        logger.success("[green]fastp[/] 已完成，跳过")
+        logger.success("[green]fastp[/] already completed; skipping")
         return 0.0
     cmd = [
         args.fastp,
@@ -665,7 +665,7 @@ def run_marker_mapping(
 ) -> float:
     outputs = [paths.marker_paf]
     if checkpoints.done("marker_mapping", outputs):
-        logger.success("[green]marker_mapping[/] 已完成，跳过")
+        logger.success("[green]marker_mapping[/] already completed; skipping")
         return 0.0
     cmd = [
         args.minimap,
@@ -796,7 +796,7 @@ def bin_reads(
                 total_records += 1
                 total_bases += len(sequence)
     logger.info(
-        f"binning 完成: [green]{human_int(total_records)}[/] FASTA records, [green]{human_int(total_bases)}[/] bp",
+        f"Read binning completed: [green]{human_int(total_records)}[/] FASTA records, [green]{human_int(total_bases)}[/] bp",
         f"binning completed: {total_records} FASTA records, {total_bases} bp",
     )
 
@@ -813,13 +813,13 @@ def run_binning(
     if args.write_read_map:
         outputs.append(paths.read_map)
     if checkpoints.done("read_binning", outputs):
-        logger.success("[green]read_binning[/] 已完成，跳过")
+        logger.success("[green]read_binning[/] already completed; skipping")
         return read_marker_counts(paths.marker_counts)
 
     start = time.perf_counter()
     read_to_marker, marker_stats = parse_marker_hits(paths.marker_paf, marker_names, args, paths.read_map)
     logger.info(
-        f"marker hit 解析完成: [green]{human_int(len(read_to_marker))}[/] read ids assigned",
+        f"Marker hit parsing completed: [green]{human_int(len(read_to_marker))}[/] read ids assigned",
         f"parsed marker hits: {len(read_to_marker)} read ids assigned",
     )
     bin_reads(paths, marker_names, safe_names, read_to_marker, marker_stats, args, logger)
@@ -1200,7 +1200,7 @@ def aggregate_outputs(
     if gfa_handle is not None:
         gfa_handle.close()
     logger.info(
-        f"聚合输出: [green]{human_int(total_contigs)}[/] contigs, [green]{human_int(total_bases)}[/] bp, "
+        f"Aggregated outputs: [green]{human_int(total_contigs)}[/] contigs, [green]{human_int(total_bases)}[/] bp, "
         f"[green]{human_int(multipath_markers)}[/] multipath markers",
         f"aggregated outputs: {total_contigs} contigs, {total_bases} bp, {multipath_markers} multipath markers",
     )
@@ -1223,7 +1223,7 @@ def run_assembly(
 ):
     outputs = [paths.summary, paths.contigs]
     if checkpoints.done("assembly", outputs):
-        logger.success("[green]assembly[/] 已完成，跳过")
+        logger.success("[green]assembly[/] already completed; skipping")
         return
 
     start = time.perf_counter()
@@ -1231,7 +1231,7 @@ def run_assembly(
     for marker in marker_names:
         safe_marker = safe_names[marker]
         read_stats = marker_counts.get(marker, {"binned_records": 0, "binned_bases": 0})
-        logger.info(f"组装 marker [bold cyan]{marker}[/] reads={read_stats.get('binned_records', 0)}")
+        logger.info(f"Assembling marker [bold cyan]{marker}[/] reads={read_stats.get('binned_records', 0)}")
         assemble_marker(marker, safe_marker, read_stats, args, paths, checkpoints, logger)
         progress.advance(task)
 
@@ -1260,7 +1260,7 @@ def final_report(paths: PipelinePaths, elapsed: float, logger: RichRunLogger):
     clean_reads = fastp_stats.get("clean_reads", 0)
     reads_per_sec = clean_reads / elapsed if elapsed > 0 and clean_reads else 0
     logger.success(
-        f"全部完成，总用时 [green]{format_seconds(elapsed)}[/]，clean reads 处理效率 "
+        f"Pipeline finished in [green]{format_seconds(elapsed)}[/]; clean read throughput "
         f"[green]{reads_per_sec:,.1f} reads/s[/]",
         f"pipeline finished in {format_seconds(elapsed)}; clean read throughput {reads_per_sec:.1f} reads/s",
     )
@@ -1302,7 +1302,7 @@ def main(argv: list[str] | None = None) -> int:
 
     logger.params(args, paths, digest)
     logger.info(
-        f"检测到 [green]{human_int(len(marker_names))}[/] 条 marker；日志宽度={terminal_log_width()}",
+        f"Detected [green]{human_int(len(marker_names))}[/] markers; log width={terminal_log_width()}",
         f"detected {len(marker_names)} markers; log width={terminal_log_width()}",
     )
 

@@ -25,6 +25,30 @@ For development, use editable mode:
 python3 -m pip install -e .
 ```
 
+## Update
+
+If you installed directly from GitHub, upgrade to the latest `main` branch with:
+
+```bash
+python3 -m pip install --upgrade --force-reinstall git+https://github.com/ypchan/phylo_marker_asm.git
+```
+
+If you cloned the repository and installed locally:
+
+```bash
+cd phylo_marker_asm
+git pull
+python3 -m pip install --upgrade .
+```
+
+For editable development installs:
+
+```bash
+cd phylo_marker_asm
+git pull
+python3 -m pip install -e .
+```
+
 Install external bioinformatics tools. With conda or mamba:
 
 ```bash

@@ -32,7 +32,7 @@ from rich.table import Table
 from rich_argparse import RawDescriptionRichHelpFormatter
 
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 INPUT_HELP = """
 [bold cyan]Input file requirements[/bold cyan]
@@ -667,7 +667,12 @@ def run_marker_mapping(
     if checkpoints.done("marker_mapping", outputs):
         logger.success("[green]marker_mapping[/] already completed; skipping")
         return 0.0
-    cmd = [
+    paired_paf = paths.workdir / f"{paths.prefix}.marker_hits.paired.paf"
+    merged_paf = paths.workdir / f"{paths.prefix}.marker_hits.merged.paf"
+    if paths.marker_paf.exists():
+        paths.marker_paf.unlink()
+
+    paired_cmd = [
         args.minimap,
         "-x",
         args.marker_map_preset,
@@ -677,10 +682,30 @@ def run_marker_mapping(
         str(args.markers),
         str(paths.clean_r1),
         str(paths.clean_r2),
+    ]
+    merged_cmd = [
+        args.minimap,
+        "-x",
+        args.marker_map_preset,
+        "-t",
+        str(args.threads),
+        "--secondary=no",
+        str(args.markers),
         str(paths.merged),
     ]
-    elapsed = run_command(cmd, paths.marker_paf, paths.external_log, logger)
-    checkpoints.mark_done("marker_mapping", outputs, elapsed, {"tool": "minimap", "preset": args.marker_map_preset})
+    elapsed = 0.0
+    elapsed += run_command(paired_cmd, paired_paf, paths.external_log, logger)
+    elapsed += run_command(merged_cmd, merged_paf, paths.external_log, logger)
+    with paths.marker_paf.open("wb") as output:
+        for paf in (paired_paf, merged_paf):
+            with paf.open("rb") as handle:
+                shutil.copyfileobj(handle, output)
+    checkpoints.mark_done(
+        "marker_mapping",
+        outputs,
+        elapsed,
+        {"tool": "minimap", "preset": args.marker_map_preset, "query_batches": 2},
+    )
     return elapsed
 
 

@@ -1,7 +1,7 @@
 # phylo_marker_asm
 
-`phylo_marker_asm.py` is a compact phylomarker assembly pipeline for paired-end reads.
-It runs Q20 read filtering and merging with `fastp`, assigns reads to marker references with `minimap2`, builds per-marker overlaps, filters overlaps by identity and length, and assembles with `miniasm`.
+`phylo_marker_asm.py` is a compact target-read assembly pipeline for paired-end reads.
+It expects target-related reads, such as ITS reads extracted from metagenomic data, and assembles them directly. The pipeline runs Q20 read filtering and merging with `fastp`, converts clean and merged reads into one FASTA, builds all-vs-all overlaps with `minimap2`, filters overlaps by identity and length, and assembles with `miniasm`.
 
 ## Install
 
@@ -76,7 +76,6 @@ phylo_marker_asm --help
 phylo-marker-asm \
   -1 sample_R1.fq.gz \
   -2 sample_R2.fq.gz \
-  -r markers.fa \
   -o asm_out \
   -p sample \
   -t 32
@@ -104,15 +103,14 @@ phylo-marker-asm --help
 
 For prefix `sample`, the output directory contains:
 
-- `sample.contigs.fasta`: assembled contigs from all markers.
-- `sample.summary.tsv`: per-marker read, overlap, contig, and graph summary.
-- `sample.marker_read_counts.tsv`: assigned and binned read counts per marker.
-- `sample.multipath.graphs.gfa`: assembly graphs for markers with multipath structures, written only when present.
-- `sample.multipath.graphs.dot`: DOT graph for multipath markers, written only when present.
+- `sample.contigs.fasta`: assembled contigs.
+- `sample.summary.tsv`: assembly-level read, overlap, contig, and graph summary.
+- `sample.multipath.graphs.gfa`: assembly graph written only when multipath structure is present.
+- `sample.multipath.graphs.dot`: DOT graph written only when multipath structure is present.
 - `sample.log`: timestamped run log.
 - `sample.state.jsonl`: checkpoint state for resume.
 
-Intermediate per-marker reads, overlap files, GFA files, and checkpoint markers are kept in `_work/`.
+Intermediate combined reads, overlap files, GFA files, and checkpoint files are kept in `_work/`.
 
 ## Resume
 
@@ -120,7 +118,7 @@ By default, completed steps are skipped when output files, `_work/*.ok`, and the
 Use `--force` to rerun all steps:
 
 ```bash
-phylo-marker-asm -1 sample_R1.fq.gz -2 sample_R2.fq.gz -r markers.fa -o asm_out -p sample --force
+phylo-marker-asm -1 sample_R1.fq.gz -2 sample_R2.fq.gz -o asm_out -p sample --force
 ```
 
 ## Overlap Filtering

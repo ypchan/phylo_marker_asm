@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Runtime outputs
+*_work/
+*.log
+*.state.jsonl
+*.external.stderr.log
+*.fastp.html
+*.fastp.json
+*.marker_hits.paf
+*.marker_read_counts.tsv
+*.read_marker.tsv
+*.contigs.fasta
+*.summary.tsv
+*.multipath.graphs.gfa
+*.multipath.graphs.dot
